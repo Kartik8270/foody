@@ -1,7 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:foody/pages/signup.dart';
-import 'package:foody/pages/Bottom_Nav.dart';
 import 'package:foody/pages/forgotpassword.dart';
 
 class LoginPage extends StatefulWidget {
@@ -21,7 +20,8 @@ class _LoginPageState extends State<LoginPage> {
 
   bool isLoading = false;
 
-  userLogin() async {
+  Future<void> userLogin() async {
+    if (isLoading) return;
 
     setState(() {
       isLoading = true;
@@ -33,6 +33,7 @@ class _LoginPageState extends State<LoginPage> {
         email: emailController.text.trim(),
         password: passwordController.text.trim(),
       );
+      if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -41,14 +42,10 @@ class _LoginPageState extends State<LoginPage> {
         ),
       );
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => BottomNav(),
-        ),
-      );
+      if (mounted) Navigator.pop(context);
 
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
 
       String message = "";
 
@@ -71,9 +68,7 @@ class _LoginPageState extends State<LoginPage> {
 
     }
 
-    setState(() {
-      isLoading = false;
-    });
+    if (mounted) setState(() => isLoading = false);
   }
 
   @override

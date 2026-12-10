@@ -1,189 +1,120 @@
-# 🍔 QuickFoodie
+# Foody
 
-A modern food delivery mobile application built with a clean, intuitive UI. QuickFoodie lets users browse food categories, view item details, manage their cart, and handle wallet payments — all from a seamless mobile experience.
+Foody is a Flutter food-ordering app backed by Firebase Authentication, Cloud
+Firestore, Firebase Cloud Functions, and Stripe. It includes a live product
+menu, cart, checkout, wallet, order tracking, profile, and admin inventory and
+order management.
 
----
+## Features
 
-## 📱 Screenshots
+- Email/password sign-up, login, and password reset
+- Live menu and cart data in Cloud Firestore
+- Server-priced checkout with card (Stripe), wallet, or cash-on-delivery payment
+- Wallet top-ups through Stripe PaymentSheet; wallet credits are applied only
+  after a verified Stripe webhook
+- Live order status and wallet transaction history
+- Admin-only product and order management protected by Firebase custom claims
 
-| Sign Up | Login | Home |
-|--------|-------|------|
-| ![Sign Up](signup.png) | ![Login](login.png) | ![Home](home.png) |
+All amounts are stored as integer US cents. Card payments are supported on
+iOS 15+ and Android. Cash and wallet checkout use callable Cloud Functions.
 
-| Item Detail | Wallet |
-|-------------|--------|
-| ![Item Detail](item_detail.png) | ![Wallet](wallet.png) |
+## Setup
 
----
+### Firebase
 
-## ✨ Features
+1. Configure Firebase Authentication (Email/Password) and Cloud Firestore.
+2. Keep the Android Firebase configuration at `android/app/google-services.json`.
+   For iOS, add your own `GoogleService-Info.plist` to `ios/Runner/`.
+3. Install the backend and select your Firebase project:
 
-- **Wallet & Payments (Stripe)**
-  - Top up wallet with preset amounts ($100, $200, $500, $1000)
-  - Secure payment processing via **Stripe**
-  - Real-time balance update after successful payment
-  - Payment intent creation handled server-side via Firebase Cloud Functions
+   ```sh
+   flutter pub get
+   npm --prefix functions install
+   npm --prefix functions run build
+   firebase use <your-firebase-project-id>
+   ```
 
-- **Authentication (Firebase)**
-  - User Sign Up with name, email, and password
-  - User Login with email and password
-  - "Forgot Password" support
-  - Navigation between Login and Sign Up screens
+4. Configure the Stripe secret key using Firebase Secret Manager:
 
-- **Home Screen**
-  - Personalized greeting (e.g., *Hello Kartik, Welcome to Foody*)
-  - Browse food by category (Ice Cream, Salad, Pizza, Burger, etc.)
-  - Grid view of food items with images and names
-  - Cart icon in the top-right corner
-  - Login success toast notification
+   ```sh
+   firebase functions:secrets:set STRIPE_SECRET_KEY
+   ```
 
-- **Food Item Detail Screen**
-  - Large food image
-  - Item name and description
-  - Quantity selector (increment / decrement)
-  - Delivery time display
-  - Total price calculation
-  - Add to Cart button
+   The webhook function also requires `STRIPE_WEBHOOK_SECRET`. You can create
+   its Stripe endpoint at the predictable URL
+   `https://us-central1-<project-id>.cloudfunctions.net/stripeWebhook` before
+   deployment and set the signing secret now. Alternatively, set a temporary
+   value to deploy, then replace it with Stripe's signing secret after creating
+   the endpoint and redeploy Functions.
 
-- **Wallet Screen**
-  - Display current balance
-  - Quick-add money options: $100, $200, $500, $1000
-  - Add Money button to top up wallet
+   Set the webhook secret with:
 
----
+   ```sh
+   firebase functions:secrets:set STRIPE_WEBHOOK_SECRET
+   ```
 
-## 🛠️ Tech Stack
+5. Deploy the backend and Firestore rules:
 
-| Layer | Technology |
-|-------|-----------|
-| Framework | Flutter / React Native |
-| Language | Dart / JavaScript |
-| State Management | Provider / Redux / GetX |
-| Backend | **Firebase** |
-| Auth | **Firebase Authentication** |
-| Database | **Cloud Firestore** |
-| Storage | **Firebase Storage** |
-| Payments | **Stripe** |
+   ```sh
+   firebase deploy --only functions,firestore:rules,firestore:indexes
+   ```
 
----
+   In Stripe, register the `stripeWebhook` HTTPS function as a webhook endpoint
+   and subscribe to `payment_intent.succeeded`, `payment_intent.payment_failed`,
+   and `payment_intent.canceled`. If you set a temporary webhook secret above,
+   replace it with the endpoint's signing secret and redeploy Functions.
+6. Add products by signing in as an admin. Product documents use:
 
-## 🚀 Getting Started
+   ```text
+   products/{id}
+     name: string
+     description: string
+     category: string
+     imageAsset: string       # e.g. images/salad3.png
+     priceCents: integer      # e.g. 1299 means $12.99
+     isActive: boolean
+   ```
 
-### Prerequisites
+### Admin access
 
-- Flutter SDK / Node.js installed
-- Android Studio or VS Code
-- An Android/iOS device or emulator
-- A Firebase project set up at [console.firebase.google.com](https://console.firebase.google.com)
-- A Stripe account with API keys at [dashboard.stripe.com](https://dashboard.stripe.com)
+Create a regular account in the app, then grant the Firebase Auth user the
+`admin` custom claim from a trusted environment with Firebase Admin
+Application Default Credentials. Do not commit service-account credentials.
 
-### Installation
-
-```bash
-# Clone the repository
-git clone https://github.com/your-username/quickfoodie.git
-
-# Navigate to the project directory
-cd quickfoodie
-
-# Install dependencies
-flutter pub get        # For Flutter
-# OR
-npm install            # For React Native
-
-# Add your Firebase config
-# Place google-services.json in android/app/ (Android)
-# Place GoogleService-Info.plist in ios/Runner/ (iOS)
-
-# Add your Stripe keys in .env or config file
-STRIPE_PUBLISHABLE_KEY=pk_test_xxxxxxxxxxxx
-STRIPE_SECRET_KEY=sk_test_xxxxxxxxxxxx
-
-# Run the app
-flutter run            # For Flutter
-# OR
-npx react-native run-android   # For React Native
+```sh
+GCLOUD_PROJECT=<your-firebase-project-id> \
+GOOGLE_APPLICATION_CREDENTIALS=/path/to/service-account.json \
+npm --prefix functions run grant-admin -- <firebase-auth-uid>
 ```
 
----
+Sign out and back in (or refresh the ID token) to open the Admin dashboard.
+The custom claim, not a client-editable profile field, controls admin access.
 
-## 📂 Project Structure
+### Run the app
 
-```
-quickfoodie/
-├── lib/                    # Source code
-│   ├── screens/
-│   │   ├── login_screen.dart
-│   │   ├── signup_screen.dart
-│   │   ├── home_screen.dart
-│   │   ├── item_detail_screen.dart
-│   │   └── wallet_screen.dart
-│   ├── widgets/            # Reusable UI components
-│   ├── models/             # Data models (User, FoodItem, Order)
-│   ├── services/
-│   │   ├── auth_service.dart        # Firebase Authentication
-│   │   ├── firestore_service.dart   # Cloud Firestore CRUD
-│   │   └── stripe_service.dart      # Stripe payment integration
-│   └── main.dart
-├── assets/
-│   └── images/
-├── android/app/
-│   └── google-services.json        # Firebase Android config
-├── ios/Runner/
-│   └── GoogleService-Info.plist    # Firebase iOS config
-├── pubspec.yaml
-└── README.md
+Pass the Stripe **publishable** test key at build/run time; never put the Stripe
+secret key in the Flutter app:
+
+```sh
+flutter run --dart-define=STRIPE_PUBLISHABLE_KEY=pk_test_...
 ```
 
----
+Without a publishable key, the app still runs and supports cash and wallet
+checkout, but card payments and wallet top-ups are disabled. Firebase settings
+and Stripe webhooks must be deployed to the same Firebase project used by the
+app.
 
-## 🎨 Design
+## Backend functions
 
-- **Primary Color:** Orange (`#FFA726`)
-- **Background:** Light lavender / off-white (`#F5F0FF`)
-- **Accent:** Yellow gradient on wallet card
-- **Font Style:** Handwritten / script for food names; clean sans-serif for UI
+- `createCashOrder`, `createWalletOrder`, and `createCardOrder` read current
+  prices from Firestore; client-submitted prices are never trusted.
+- `createWalletTopUp` creates a PaymentIntent for one of the displayed preset
+  amounts.
+- `cancelCardOrder` cancels a card PaymentIntent when checkout is abandoned.
+- `stripeWebhook` validates Stripe's signature and applies wallet credits and
+  paid-order status idempotently.
+- `setOrderStatus` authorizes order updates using the server-verified admin
+  custom claim.
 
----
-
-## 🔐 Authentication Flow
-
-```
-App Launch
-    │
-    ├──▶ Sign Up Screen ──▶ Login Screen
-    │                            │
-    │                            ▼
-    └────────────────────── Home Screen
-                                 │
-                    ┌────────────┼────────────┐
-                    ▼            ▼            ▼
-             Item Detail       Cart        Wallet
-```
-
----
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create your feature branch: `git checkout -b feature/your-feature`
-3. Commit your changes: `git commit -m 'Add your feature'`
-4. Push to the branch: `git push origin feature/your-feature`
-5. Open a Pull Request
-
----
-
-## 📄 License
-
-This project is licensed under the MIT License. See the [LICENSE](LICENSE) file for details.
-
----
-
-## 👨‍💻 Author
-
-**Kartik**
-- GitHub: [@Kartik8270](https://github.com/Kartik8270)
-
----
-
-> *QuickFoodie — Get your favourite food now!* 🍕🥗🍔
+Firestore rules prevent clients from changing wallet balances, orders, or
+payment history. Deploy the supplied rules before using the app.

@@ -1,161 +1,99 @@
 import 'package:flutter/material.dart';
-import 'package:foody/widgets/widget_support.dart';
+
+import 'models/food_product.dart';
+import 'services/store_service.dart';
 
 class Details extends StatefulWidget {
-  const Details({super.key});
+  const Details({super.key, required this.product});
+
+  final FoodProduct product;
 
   @override
   State<Details> createState() => _DetailsState();
 }
 
 class _DetailsState extends State<Details> {
-  @override
-  int a = 1;
+  int _quantity = 1;
+  bool _isAdding = false;
+
+  Future<void> _addToCart() async {
+    setState(() => _isAdding = true);
+    try {
+      await StoreService.instance.addToCart(widget.product, _quantity);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('${widget.product.name} added to cart')),
+      );
+      Navigator.pop(context);
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not add item: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isAdding = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final product = widget.product;
     return Scaffold(
-      body: Container(
-        margin: const EdgeInsets.only(
-          left: 20.0,
-          top: 40.0,
-          right: 20.0,
-          bottom: 20.0,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            GestureDetector(
-              onTap: () {
-                Navigator.pop(context);
-              },
-              child: Icon(Icons.arrow_back_ios, size: 20),
+      appBar: AppBar(title: const Text('Food details')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          AspectRatio(
+            aspectRatio: 1.15,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: product.imageAsset.startsWith('images/')
+                  ? Image.asset(
+                      product.imageAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(Icons.fastfood, size: 72),
+                    )
+                  : const Icon(Icons.fastfood, size: 72),
             ),
-            SizedBox(height: 120),
-
-            Image.asset(
-              "images/salad3.png",
-              width: double.infinity,
-              height: 200,
-              fit: BoxFit.fill,
-            ),
-            SizedBox(height: 20),
-            Row(
-              children: [
-                Text(
-                  "Special Salad",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    fontFamily: "Playwrite_GBS",
-                  ),
-                ),
-                Spacer(),
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      if (a > 1) {
-                        a--;
-                      }
-                    });
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(2),
+          ),
+          const SizedBox(height: 20),
+          Text(product.name, style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 8),
+          Text(product.description.isEmpty ? product.category : product.description),
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              IconButton(
+                onPressed: _quantity > 1 ? () => setState(() => _quantity--) : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text('$_quantity', style: Theme.of(context).textTheme.titleLarge),
+              IconButton(
+                onPressed: _quantity < 99 ? () => setState(() => _quantity++) : null,
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+              const Spacer(),
+              Text(
+                '\$${(product.price * _quantity).toStringAsFixed(2)}',
+                style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.bold,
                     ),
-                    child: Icon(Icons.remove, color: Colors.white, size: 20),
-                  ),
-                ),
-                SizedBox(width: 10),
-                Text(
-                  a.toString(),
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    fontFamily: "Playwrite_GBS",
-                    color: Colors.black,
-                  ),
-                ),
-                SizedBox(width: 10),
-                GestureDetector(
-                  onTap: () {
-                    setState(() {
-                      a++;
-                    });
-                  },
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.black,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                    child: Icon(Icons.add, color: Colors.white, size: 20),
-                  ),
-                ),
-              ],
-            ),
-            SizedBox(height: 10),
-
-            SizedBox(height: 10),
-            Text(
-              "This Salad is made with fresh vegetables and a special dressing that gives it a unique flavor. It's perfect for a light lunch or as a side dish for dinner.It is made by some of the best punjabi chefs of india  with a blend of russian essence and some thailand spices. It is a perfect blend of taste and health, making it a great choice for anyone looking for a delicious and nutritious meal.",
-              style: AppWidget.fooddescriptionStyle(),
-            ),
-            SizedBox(height: 80),
-            Row(
-              children: [
-                Text("Delievery Time", style: AppWidget.foodTextStyle()),
-                SizedBox(width: 60),
-                Icon(Icons.access_time, color: Colors.black, size: 20),
-                Text(" 30 min", style: AppWidget.foodTextStyle()),
-              ],
-            ),
-
-            SizedBox(height: 40),
-            Row(
-              children: [
-                Column(
-                  children: [
-                    Text("Total Price", style: AppWidget.boldTextStyle()),
-                    SizedBox(height: 5),
-                    Text("\$200.00", style: AppWidget.boldTextStyle()),
-                  ],
-                ),
-                Spacer(),
-                Container(
-                  width: 150,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: Colors.black,
-                    
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        "Add to Cart",
-                        style: TextStyle(
-                          fontSize: 16,
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontFamily: "Playwrite_GBS",
-                        ),
-                      ),
-                      SizedBox(width: 20,),
-                      Container(
-                        decoration: BoxDecoration(color: Colors.grey),
-                        child: Icon(
-                          Icons.shopping_cart,
-                          color: Colors.white,
-                          size: 16,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          FilledButton.icon(
+            onPressed: _isAdding ? null : _addToCart,
+            icon: _isAdding
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.add_shopping_cart),
+            label: const Text('Add to cart'),
+          ),
+        ],
       ),
     );
   }

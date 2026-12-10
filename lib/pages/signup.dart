@@ -1,4 +1,5 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:foody/pages/login.dart';
 
@@ -20,8 +21,10 @@ class _SignUpPageState extends State<SignUpPage> {
       TextEditingController();
 
   final _formKey = GlobalKey<FormState>();
+  bool _isLoading = false;
 
   Future<void> registration() async {
+    if (_formKey.currentState?.validate() != true) return;
     if (password != confirmPassword) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -31,25 +34,22 @@ class _SignUpPageState extends State<SignUpPage> {
       return;
     }
 
+    setState(() => _isLoading = true);
     try {
-      await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      final credential = await FirebaseAuth.instance.createUserWithEmailAndPassword(
         email: email,
         password: password,
       );
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Registration Successful"),
-        ),
-      );
-
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => LoginPage(),
-        ),
-      );
+      final user = credential.user!;
+      await user.updateDisplayName(name);
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'displayName': name,
+        'email': email,
+        'balanceCents': 0,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
     } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
       if (e.code == "weak-password") {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -69,7 +69,23 @@ class _SignUpPageState extends State<SignUpPage> {
           ),
         );
       }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not create profile: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmPasswordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -158,6 +174,10 @@ class _SignUpPageState extends State<SignUpPage> {
                             // Name
                             TextFormField(
                               controller: nameController,
+                              validator: (value) =>
+                                  value == null || value.trim().isEmpty
+                                      ? 'Enter your name'
+                                      : null,
                               decoration: InputDecoration(
                                 hintText: "Name",
                                 prefixIcon: const Icon(
@@ -175,6 +195,11 @@ class _SignUpPageState extends State<SignUpPage> {
                             // Email
                             TextFormField(
                               controller: emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              validator: (value) =>
+                                  value == null || !value.contains('@')
+                                      ? 'Enter a valid email'
+                                      : null,
                               decoration: InputDecoration(
                                 hintText: "Email",
                                 prefixIcon: const Icon(
@@ -193,6 +218,10 @@ class _SignUpPageState extends State<SignUpPage> {
                             TextFormField(
                               controller: passwordController,
                               obscureText: true,
+                              validator: (value) =>
+                                  value == null || value.length < 6
+                                      ? 'Use at least 6 characters'
+                                      : null,
                               decoration: InputDecoration(
                                 hintText: "Password",
                                 prefixIcon: const Icon(
@@ -212,6 +241,10 @@ class _SignUpPageState extends State<SignUpPage> {
                               controller:
                                   confirmPasswordController,
                               obscureText: true,
+                              validator: (value) =>
+                                  value != passwordController.text
+                                      ? 'Passwords do not match'
+                                      : null,
                               decoration: InputDecoration(
                                 hintText: "Confirm Password",
                                 prefixIcon: const Icon(
@@ -228,10 +261,10 @@ class _SignUpPageState extends State<SignUpPage> {
 
                             // Sign Up Button
                             GestureDetector(
-                              onTap: () {
+                              onTap: _isLoading ? null : () {
                                 setState(() {
-                                  name = nameController.text;
-                                  email = emailController.text;
+                                  name = nameController.text.trim();
+                                  email = emailController.text.trim();
                                   password =
                                       passwordController.text;
                                   confirmPassword =
@@ -252,7 +285,16 @@ class _SignUpPageState extends State<SignUpPage> {
                                   horizontal: 50,
                                   vertical: 14,
                                 ),
-                                child: const Text(
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        height: 22,
+                                        width: 22,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Text(
                                   "Sign Up",
                                   style: TextStyle(
                                     color: Colors.white,
