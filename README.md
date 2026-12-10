@@ -8,6 +8,7 @@ order management.
 ## Features
 
 - Email/password sign-up, login, and password reset
+- Missing Firestore user/wallet records initialized for existing accounts
 - Live menu and cart data in Cloud Firestore
 - Server-priced checkout with card (Stripe), wallet, or cash-on-delivery payment
 - Wallet top-ups through Stripe PaymentSheet; wallet credits are applied only
@@ -31,6 +32,7 @@ iOS 15+ and Android. Cash and wallet checkout use callable Cloud Functions.
    flutter pub get
    npm --prefix functions install
    npm --prefix functions run build
+   npm --prefix functions test
    firebase use <your-firebase-project-id>
    ```
 

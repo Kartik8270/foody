@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:foody/pages/login.dart';
+import 'package:foody/services/store_service.dart';
 
 
 class SignUpPage extends StatefulWidget {
@@ -42,12 +42,7 @@ class _SignUpPageState extends State<SignUpPage> {
       );
       final user = credential.user!;
       await user.updateDisplayName(name);
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-        'displayName': name,
-        'email': email,
-        'balanceCents': 0,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+      await StoreService.instance.ensureUserRecord(displayName: name);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       if (e.code == "weak-password") {

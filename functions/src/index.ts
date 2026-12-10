@@ -5,6 +5,10 @@ import { getAuth } from "firebase-admin/auth";
 import { onCall, onRequest, HttpsError } from "firebase-functions/v2/https";
 import { defineSecret } from "firebase-functions/params";
 import Stripe from "stripe";
+import {
+  canCancelPaymentIntent,
+  getOrderPaymentUpdate,
+} from "./payment-state.js";
 
 initializeApp();
 const db = getFirestore();
@@ -202,11 +206,20 @@ export const cancelCardOrder = onCall(
     const stripe = stripeClient();
     const intent = await stripe.paymentIntents.retrieve(order.paymentIntentId);
     if (intent.status === "succeeded") return { success: true };
-    if (
-      ["requires_payment_method", "requires_confirmation", "requires_action", "requires_capture"]
-        .includes(intent.status)
-    ) {
-      await stripe.paymentIntents.cancel(intent.id);
+    if (intent.status === "canceled") {
+      await orderRef.update({
+        paymentStatus: "cancelled",
+        status: "cancelled",
+        updatedAt: FieldValue.serverTimestamp(),
+      });
+      return { success: true };
+    }
+    if (!canCancelPaymentIntent(intent.status)) {
+      return { success: true, pending: true };
+    }
+    const cancelledIntent = await stripe.paymentIntents.cancel(intent.id);
+    if (cancelledIntent.status !== "canceled") {
+      return { success: true, pending: true };
     }
     await orderRef.update({
       paymentStatus: "cancelled",
@@ -319,19 +332,13 @@ export const stripeWebhook = onRequest(
           ) {
             throw new Error("Paid order does not match payment.");
           }
-          transaction.update(orderRef, {
-            paymentStatus: paymentSucceeded
-              ? "paid"
-              : event.type === "payment_intent.canceled"
-                ? "cancelled"
-                : "failed",
-            status: paymentSucceeded
-              ? "confirmed"
-              : event.type === "payment_intent.canceled"
-                ? "cancelled"
-                : "payment_failed",
-            updatedAt: FieldValue.serverTimestamp(),
-          });
+          const paymentUpdate = getOrderPaymentUpdate(order.paymentStatus, event.type);
+          if (paymentUpdate) {
+            transaction.update(orderRef, {
+              ...paymentUpdate,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+          }
         }
         transaction.create(eventRef, {
           type: event.type,

@@ -21,6 +21,31 @@ class StoreService {
     return user.uid;
   }
 
+  Future<void> ensureUserRecord({String? displayName}) async {
+    final user = _auth.currentUser;
+    if (user == null) throw StateError('Sign in to continue.');
+    final userRef = _db.collection('users').doc(user.uid);
+    final normalizedName = displayName?.trim();
+
+    await _db.runTransaction((transaction) async {
+      final snapshot = await transaction.get(userRef);
+      if (!snapshot.exists) {
+        transaction.set(userRef, {
+          'displayName': normalizedName ?? user.displayName ?? '',
+          'email': user.email,
+          'balanceCents': 0,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+      } else if (normalizedName != null && normalizedName.isNotEmpty) {
+        transaction.update(userRef, {
+          'displayName': normalizedName,
+          'email': user.email,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+    });
+  }
+
   CollectionReference<Map<String, dynamic>> get _products =>
       _db.collection('products');
 
