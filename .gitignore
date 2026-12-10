@@ -12,6 +12,25 @@
 .swiftpm/
 migrate_working_dir/
 
+# Local credentials and environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Local Python caches
+__pycache__/
+
+# Local databases and research documents
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.pdf
+*.PDF
+
 # IntelliJ related
 *.iml
 *.ipr
